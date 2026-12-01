@@ -47,6 +47,7 @@ export default function Home() {
           <div className="mt-8 flex flex-wrap gap-4">
             <ButtonLink href="/create/" size="lg">CREATE MY WARRIOR</ButtonLink>
             <ButtonLink href="/login/" tone="white" size="lg">LOG IN</ButtonLink>
+            <ButtonLink href="/login/?as=teacher" tone="violet" size="lg">I&apos;M A TEACHER</ButtonLink>
           </div>
           <p className="mt-4 text-sm font-bold text-ink-mute">No email or Google account needed. Play on this device, or save online with a class account.</p>
         </motion.div>
@@ -78,9 +79,8 @@ export default function Home() {
             </motion.div>
           ))}
         </div>
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6 font-bold text-[#1E5A1E]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-3 px-6 py-6 font-bold text-[#1E5A1E]">
           <span>Every world ends with a boss. Can you reach the LeetCode Citadel?</span>
-          <Link href="/teacher/" className="font-black underline-offset-4 hover:underline">For teachers</Link>
         </div>
       </section>
     </div>
