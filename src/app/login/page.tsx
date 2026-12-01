@@ -11,7 +11,7 @@ import type { Account } from "@/lib/db";
 import { importBackup } from "@/lib/progress";
 import { api, classroomEnabled, setCloud } from "@/lib/cloud/client";
 import { enterGame } from "@/lib/cloud/progressSync";
-import type { Me } from "@/lib/cloud/protocol";
+import { MIN_PASSWORD, USERNAME_RE, type Me } from "@/lib/cloud/protocol";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -21,8 +21,16 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"student" | "teacher" | "device">("device");
+  // Teacher tab only: sign in to an existing teacher account, or create a new one.
+  const [teacherNew, setTeacherNew] = useState(false);
+  const [display, setDisplay] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const creating = mode === "teacher" && teacherNew;
   useEffect(() => {
-    if (classroomEnabled()) setMode(new URLSearchParams(window.location.search).get("as") === "teacher" ? "teacher" : "student");
+    if (!classroomEnabled()) return;
+    const q = new URLSearchParams(window.location.search);
+    setMode(q.get("as") === "teacher" ? "teacher" : "student");
+    if (q.get("new") === "1") setTeacherNew(true);
   }, []);
   const shake = useAnimationControls();
 
@@ -38,6 +46,14 @@ export default function LoginPage() {
     setBusy(true);
     setError(null);
     try {
+      if (creating) {
+        if (!USERNAME_RE.test(name.trim())) throw new Error("Usernames are 3 to 20 letters, numbers or underscores.");
+        if (pass.length < MIN_PASSWORD) throw new Error(`Passwords need at least ${MIN_PASSWORD} characters.`);
+        if (pass !== confirm) throw new Error("Those passwords don't match.");
+        const r = await api<{ token: string; me: Me }>("POST", "/auth/register", { username: name.trim(), password: pass, displayName: display.trim() || undefined, accountType: "teacher" }, { token: null });
+        setCloud(r);
+        return router.push("/teacher/");
+      }
       if (mode !== "device") {
         const r = await api<{ token: string; me: Me }>("POST", "/auth/login", { username: name.trim(), password: pass }, { token: null });
         // Teachers sign in on the Teacher tab, students on the Student tab.
@@ -71,7 +87,7 @@ export default function LoginPage() {
 
       <main className="mx-auto flex max-w-5xl flex-wrap items-start gap-8 px-6 pb-48 pt-2">
         <motion.form onSubmit={submit} animate={shake} className="card flex min-w-0 flex-[1_1_360px] flex-col gap-5 p-8">
-          <h1 className="font-display text-[44px] leading-none">Welcome back</h1>
+          <h1 className="font-display text-[44px] leading-none">{creating ? "Create a teacher account" : "Welcome back"}</h1>
           {classroomEnabled() && (
             <div className="grid grid-cols-3 gap-1 rounded-2xl bg-sky p-1" role="tablist" aria-label="Account type">
               {([["student", "Student"], ["teacher", "Teacher"], ["device", "This device"]] as const).map(([v, label]) => (
@@ -82,16 +98,37 @@ export default function LoginPage() {
             </div>
           )}
           {mode === "student" && <p className="-mt-2 text-sm font-bold text-ink-soft">Sign in to your class account, on any device.</p>}
-          {mode === "teacher" && <p className="-mt-2 text-sm font-bold text-ink-soft">Teacher accounts are set up by CodeWarrior. There&apos;s no sign-up for teachers.</p>}
+          {mode === "teacher" && (
+            <div className="-mt-2 grid grid-cols-2 gap-2">
+              {([[false, "I have an account"], [true, "I'm new here"]] as const).map(([v, label]) => (
+                <button key={label} type="button" aria-pressed={teacherNew === v} onClick={() => { setTeacherNew(v); setError(null); }} className="rounded-2xl border-[3px] px-3 py-2.5 text-sm font-black" style={{ borderColor: teacherNew === v ? "#8B5CF6" : "#D5E4F5", background: teacherNew === v ? "#F1EBFF" : "#FFFFFF", color: "#1F2440" }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {creating && <p className="-mt-2 text-sm font-bold text-ink-soft">Make classes, share a join code, and watch your students&apos; progress live.</p>}
           {mode === "device" && classroomEnabled() && <p className="-mt-2 text-sm font-bold text-ink-soft">Warriors saved only in this browser.</p>}
           <label className="field-label" htmlFor="li-name">
             {mode === "device" ? "Warrior name" : "Username"}
-            <input id="li-name" className="field" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} />
+            <input id="li-name" className="field" autoComplete="username" maxLength={creating ? 20 : undefined} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
+          {creating && (
+            <label className="field-label" htmlFor="li-display">
+              Name students see <span className="font-bold normal-case text-ink-mute">(optional)</span>
+              <input id="li-display" className="field" maxLength={40} value={display} onChange={(e) => setDisplay(e.target.value)} placeholder="Mr. Smith" />
+            </label>
+          )}
           <label className="field-label" htmlFor="li-pass">
             Secret password
-            <input id="li-pass" className="field" type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} />
+            <input id="li-pass" className="field" type="password" autoComplete={creating ? "new-password" : "current-password"} value={pass} onChange={(e) => setPass(e.target.value)} />
           </label>
+          {creating && (
+            <label className="field-label" htmlFor="li-confirm">
+              Type it again
+              <input id="li-confirm" className="field" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            </label>
+          )}
           <AnimatePresence>
             {error && (
               <motion.p
@@ -105,8 +142,8 @@ export default function LoginPage() {
               </motion.p>
             )}
           </AnimatePresence>
-          <Button type="submit" size="lg" disabled={busy || !name || !pass} className="w-full">
-            {busy ? "ENTERING..." : "ENTER THE BATTLE"}
+          <Button type="submit" size="lg" disabled={busy || !name || !pass || (creating && !confirm)} className="w-full">
+            {busy ? (creating ? "CREATING..." : "ENTERING...") : creating ? "CREATE TEACHER ACCOUNT" : mode === "teacher" ? "SIGN IN" : "ENTER THE BATTLE"}
           </Button>
         </motion.form>
 

@@ -53,8 +53,9 @@ are useful approximations, not proof of performance on school hardware.
 
 - Nothing in this project may cost money. Use free tiers only; no paid services or API keys.
 - Never commit passwords, tokens or keys. Secrets live in GitHub Actions secrets.
-- Teacher accounts are created only by server-side provisioning (the deploy workflow).
-  Don't add teacher sign-up.
+- Teachers can sign up themselves (Teacher tab, `accountType: "teacher"`; Daniel decided this
+  in Dec 2026) or be provisioned by the deploy workflow. A teacher must only ever see their own
+  classes; keep those ownership checks on the server.
 - Student data stays minimal (username, display name, progress, answers).
 
 ## Currently working on
