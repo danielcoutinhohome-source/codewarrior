@@ -27,7 +27,8 @@ async function capture(page: Page, name: string) {
     // Trigger the same in-view entrances a person sees while scrolling, then
     // return to the top before taking a complete-page review image.
     for (const heading of await page.getByRole("heading", { level: 2 }).all()) await heading.scrollIntoViewIfNeeded();
-    await page.getByRole("link", { name: "For teachers", exact: true }).scrollIntoViewIfNeeded();
+    await page.getByRole("link", { name: "I'M A TEACHER", exact: true }).waitFor();
+    await page.getByText("Every world ends with a boss.", { exact: false }).scrollIntoViewIfNeeded();
     await page.waitForFunction(() => [...document.querySelectorAll("section > .card, section > div > .text-center")]
       .every(e => Number(getComputedStyle(e).opacity) >= .99));
     await page.getByRole("heading", { name: "Battle your way to LeetCode" }).scrollIntoViewIfNeeded();

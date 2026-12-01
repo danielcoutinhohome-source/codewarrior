@@ -188,8 +188,11 @@ export class Classroom extends DurableObject<Env> {
     if (canViewTraffic(username, this.env.ANALYTICS_VIEWERS)) throw new HttpError(409, "username_taken", "That username is unavailable.");
     const password = checkPassword(body.password, username);
     const displayName = str(body.displayName, 40, "Name") || username;
-    // Sign-up only ever makes students. Teacher accounts exist only through server-side
-    // provisioning (see provision()); nothing in the request can change that.
+    // Open teacher sign-up (Daniel, Dec 2026): only the explicit accountType field picks the
+    // role. A `role` field in the body is still ignored, so old clients and tests can't
+    // escalate by accident. Teacher sign-ups get their own, tighter per-network limit.
+    const role: "student" | "teacher" = body.accountType === "teacher" ? "teacher" : "student";
+    if (role === "teacher") this.guard(`reg-teacher:${ip}`, 20, 3600_000, "Too many new teacher accounts from this network. Try again later.");
     if (this.one("SELECT 1 FROM users WHERE username_lc = ?", username.toLowerCase())) throw new HttpError(409, "username_taken", "That username is taken. Try another.");
     const h = await hashPassword(password);
     const id = randomId();
@@ -198,11 +201,12 @@ export class Classroom extends DurableObject<Env> {
       // Re-check after the await: another request may have taken the name meanwhile.
       if (this.one("SELECT 1 FROM users WHERE username_lc = ?", username.toLowerCase())) throw new HttpError(409, "username_taken", "That username is taken. Try another.");
       this.run(
-        "INSERT INTO users (id, username, username_lc, display_name, role, pw_hash, pw_salt, pw_iter, must_change_pw, created_via, created_at, updated_at) VALUES (?, ?, ?, ?, 'student', ?, ?, ?, 0, 'signup', ?, ?)",
-        id, username, username.toLowerCase(), displayName, h.hash, h.salt, h.iterations, t, t,
+        "INSERT INTO users (id, username, username_lc, display_name, role, pw_hash, pw_salt, pw_iter, must_change_pw, created_via, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'signup', ?, ?)",
+        id, username, username.toLowerCase(), displayName, role, h.hash, h.salt, h.iterations, t, t,
       );
     });
     this.bump(`reg:${ip}`, 3600_000);
+    if (role === "teacher") this.bump(`reg-teacher:${ip}`, 3600_000);
     const token = await this.startSession(id);
     return { token, me: this.me(this.one<User>("SELECT * FROM users WHERE id = ?", id)!) };
   }

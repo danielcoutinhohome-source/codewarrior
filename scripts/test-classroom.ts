@@ -157,7 +157,11 @@ async function main() {
     eq((await call("POST", "/admin/provision-teacher", s1.token, { username: "evil", password: "password123" })).status, 401, "student token isn't an admin token");
     eq((await call("GET", `/classes/${cls.id}/summary`, s1.token)).status, 403, "student can't read teacher summary");
     const sneaky = await call("POST", "/auth/register", undefined, { username: "fake_teacher", password: "password123", invite: "ABCD-EFGH-JKMN", role: "teacher" });
-    eq(sneaky.body.me.role, "student", "sign-up can never make a teacher");
+    eq(sneaky.body.me.role, "student", "a role field in sign-up is ignored");
+    const newT = await signup("new_teacher", { accountType: "teacher" });
+    eq(newT.me.role, "teacher", "teachers can sign up with accountType: teacher");
+    eq((await call("POST", "/classes", newT.token, { name: "Period 3", course: "csa" })).status, 201, "a signed-up teacher can create classes");
+    eq((await call("GET", `/classes/${cls.id}/summary`, newT.token)).status, 404, "a signed-up teacher can't read another teacher's class");
 
     // ---- joining ----
     eq((await call("POST", "/join", s1.token, { code: "ZZZZZZZZ" })).body.error, "invalid_code", "wrong code");

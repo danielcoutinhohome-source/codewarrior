@@ -32,11 +32,12 @@ teacher device ◄──── WebSocket "changed" + refetch ─────┘ 
 The browser never talks to the database. Every endpoint authenticates the bearer token and
 checks the role and ownership itself; the client's routes and buttons are convenience only.
 
-- Public sign-up creates **students only**. The request body can't pick a role, and no profile
-  update can change it.
-- **Teachers** come only from server-side provisioning with a one-time admin token (the deploy
-  workflow). There is no teacher sign-up and no invite code. Teachers sign in on the **Teacher**
-  tab of the login page; students on the **Student** tab, and each tab refuses the other role.
+- Public sign-up creates a **student** by default. Sending `accountType: "teacher"` creates a
+  **teacher** (open teacher sign-up, Dec 2026; limited to 20 per network per hour). A `role`
+  field in the body is ignored, and no profile update can change the role.
+- **Teachers** can also come from server-side provisioning with a one-time admin token (the
+  deploy workflow). Teachers sign in or sign up on the **Teacher** tab of the login page;
+  students on the **Student** tab, and each tab refuses the other role.
 - Students: their own account, progress, memberships, published assignments, feedback.
 - Teachers: classes they own and, for students enrolled in those classes, the records the
   sharing policy below allows. Another teacher's class answers "not found".
