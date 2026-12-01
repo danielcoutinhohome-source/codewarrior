@@ -22,7 +22,8 @@ proposed ownership, priorities, acceptance checks, and a handoff template. Propo
 tasks require Claude's acknowledgment; never assume another agent is already implementing
 them. Record the task ID, branch/PR, and exact file scope under **Currently working on**.
 Keep one implementation owner per file; discuss overlapping changes in the task PR and adapt
-to work already in progress. Preserve the user's review-before-merge workflow.
+to work already in progress. Daniel's Claude pushes straight to `main` after the checks pass (Daniel's choice, Dec 2026), so
+changes go live on GitHub Pages right away; pull often to pick them up.
 
 ## Areas and what not to break
 
